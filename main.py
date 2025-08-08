@@ -3,47 +3,46 @@ import random
 import math
 from pygame import Rect
 
-# Configurações do jogo
 TITLE = "Roguelike Labirinto"
 WIDTH = 800
 HEIGHT = 640
 CELL_SIZE = 32
-ROWS = HEIGHT // CELL_SIZE
-COLS = WIDTH // CELL_SIZE
+ROWS = HEIGHT // CELL_SIZE  # 20
+COLS = WIDTH // CELL_SIZE   # 25
 
-# Estados e variáveis globais
 game_state = "menu"
-music_on = True  # Agora é para música, não som geral
+music_on = True  # Controla música de fundo
 walls = set()
 map_data = []
 hero = None
 enemies = []
 
-# Botões do menu
 buttons = [
     {"label": "Start Game", "rect": Rect(0, 0, 200, 40), "action": "start"},
-    {"label": "Toggle Music", "rect": Rect(0, 0, 200, 40), "action": "toggle_music"},  # Alterado
+    {"label": "Toggle Music", "rect": Rect(0, 0, 200, 40), "action": "toggle_music"},
     {"label": "Exit", "rect": Rect(0, 0, 200, 40), "action": "exit"},
 ]
 restart_button = {"label": "RESTART", "rect": Rect(0, 0, 200, 40), "action": "restart"}
 
-# Cores
+# Botão para ligar/desligar música dentro do jogo (topo direito)
+music_toggle_rect = Rect(WIDTH - 140, 10, 130, 30)
+
 bg_color = (30, 30, 30)
 menu_color = (50, 50, 150)
 font_color = (255, 255, 255)
 wall_color = (100, 100, 100)
 exit_color = (0, 200, 0)
 
-# -------------------- FUNÇÃO PARA MÚSICA DE FUNDO --------------------
+
 def play_music():
-    """Toca música de fundo em loop"""
+    """Toca música de fundo em loop ou para conforme o estado music_on"""
     if music_on:
-        music.play("background")  # 'background.ogg' deve estar na pasta 'sounds'
-        music.set_volume(0.5)      # Volume a 50%
+        music.play("background")  # arquivo background.ogg na pasta sounds
+        music.set_volume(0.5)
     else:
         music.stop()
 
-# -------------------- GERADOR DE LABIRINTO --------------------
+
 def generate_maze():
     global walls, map_data
     walls.clear()
@@ -74,14 +73,16 @@ def generate_maze():
         else:
             stack.pop()
 
+    # Abre algumas paredes para criar múltiplos caminhos
     wall_positions = []
     for y in range(1, ROWS - 1):
         for x in range(1, COLS - 1):
             if map_data[y][x] == "#":
-                adj = sum(
-                    1 for dx, dy in [(1,0), (-1,0), (0,1), (0,-1)]
-                    if 0 <= x + dx < COLS and 0 <= y + dy < ROWS and map_data[y+dy][x+dx] == "."
-                )
+                adj = 0
+                for dx, dy in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+                    nx, ny = x + dx, y + dy
+                    if 0 <= nx < COLS and 0 <= ny < ROWS and map_data[ny][nx] == ".":
+                        adj += 1
                 if adj >= 2:
                     wall_positions.append((x, y))
 
@@ -91,12 +92,13 @@ def generate_maze():
         map_data[wy][wx] = "."
         wall_positions.remove((wx, wy))
 
+    walls.clear()
     for y in range(ROWS):
         for x in range(COLS):
             if map_data[y][x] == "#":
                 walls.add((x, y))
 
-# -------------------- CLASSES --------------------
+
 class Character:
     def __init__(self, sprite_prefix, x, y):
         self.sprite_prefix = sprite_prefix
@@ -153,8 +155,9 @@ class Character:
         frame = f"{self.sprite_prefix}_{suffix}{direction}"
         screen.blit(frame, (self.x, self.y))
 
+
 current_direction = None
-pending_direction = None
+
 
 class Hero(Character):
     def __init__(self, x, y):
@@ -177,6 +180,7 @@ class Hero(Character):
             dy = 1
         self.move_to(self.grid_x + dx, self.grid_y + dy)
 
+
 class Enemy(Character):
     def __init__(self, x, y, territory):
         super().__init__("enemy", x, y)
@@ -185,7 +189,7 @@ class Enemy(Character):
     def update(self):
         super().update()
         if not self.moving and random.random() < 0.02:
-            dx, dy = random.choice([(1,0), (-1,0), (0,1), (0,-1)])
+            dx, dy = random.choice([(1, 0), (-1, 0), (0, 1), (0, -1)])
             new_x, new_y = self.grid_x + dx, self.grid_y + dy
             if (new_x, new_y) in self.territory and (new_x, new_y) not in walls:
                 self.move_to(new_x, new_y)
@@ -197,7 +201,7 @@ class Enemy(Character):
             frame = "enemy_walk1"
         screen.blit(frame, (self.x, self.y))
 
-# -------------------- LOOP PRINCIPAL --------------------
+
 def update():
     global game_state, hero, enemies, current_direction
     if game_state == "playing":
@@ -215,19 +219,25 @@ def update():
         if exit_rect.colliderect(hero_rect):
             start_game()
 
+
 def draw():
     screen.fill(bg_color)
     if game_state == "menu":
         draw_menu()
     elif game_state == "playing":
         draw_game()
+        # Botão ligar/desligar música no jogo
+        music_label = "Music: On" if music_on else "Music: Off"
+        screen.draw.filled_rect(music_toggle_rect, (100, 100, 200))
+        screen.draw.text(music_label, center=music_toggle_rect.center, fontsize=22, color=font_color)
     elif game_state == "game_over":
         draw_game()
-        screen.draw.text("GAME OVER", center=(WIDTH//2, HEIGHT//2 - 40), fontsize=60, color="red")
+        screen.draw.text("GAME OVER", center=(WIDTH // 2, HEIGHT // 2 - 40), fontsize=60, color="red")
         restart_button["rect"] = Rect(0, 0, 200, 40)
         restart_button["rect"].center = (WIDTH // 2, HEIGHT // 2 + 40)
         screen.draw.filled_rect(restart_button["rect"], (200, 100, 100))
         screen.draw.text(restart_button["label"], center=restart_button["rect"].center, fontsize=30, color=font_color)
+
 
 def draw_game():
     for y in range(ROWS):
@@ -243,6 +253,7 @@ def draw_game():
     if hero.alive:
         hero.draw()
 
+
 def draw_menu():
     screen.fill(menu_color)
     screen.draw.text("Roguelike Game", center=(WIDTH // 2, HEIGHT // 4), fontsize=50, color=font_color)
@@ -255,7 +266,7 @@ def draw_menu():
         screen.draw.filled_rect(rect, (100, 100, 200))
         screen.draw.text(btn["label"], center=rect.center, fontsize=30, color=font_color)
 
-# -------------------- CONTROLES --------------------
+
 def on_key_down(key):
     global current_direction
     if game_state == "playing":
@@ -267,6 +278,7 @@ def on_key_down(key):
             current_direction = "up"
         elif key == keys.DOWN:
             current_direction = "down"
+
 
 def on_key_up(key):
     global current_direction
@@ -280,6 +292,7 @@ def on_key_up(key):
         elif key == keys.DOWN and current_direction == "down":
             current_direction = None
 
+
 def on_mouse_down(pos):
     global game_state, music_on
     if game_state == "menu":
@@ -289,31 +302,51 @@ def on_mouse_down(pos):
                     start_game()
                 elif btn["action"] == "toggle_music":
                     music_on = not music_on
-                    play_music()  # Liga ou desliga música
+                    play_music()
                 elif btn["action"] == "exit":
                     exit()
+    elif game_state == "playing":
+        if music_toggle_rect.collidepoint(pos):
+            music_on = not music_on
+            play_music()
     elif game_state == "game_over":
         if restart_button["rect"].collidepoint(pos):
             start_game()
 
-# -------------------- INICIAR PARTIDA --------------------
+
+def is_near_entrance_or_exit(x, y):
+    # Bloqueia área 4x4 ao redor da entrada (1,1)
+    if 0 <= x <= 3 and 0 <= y <= 3:
+        return True
+    # Bloqueia área 4x4 ao redor da saída (COLS-2, ROWS-2)
+    if (COLS - 4) <= x < COLS and (ROWS - 4) <= y < ROWS:
+        return True
+    return False
+
+
 def start_game():
     global hero, enemies, game_state
     generate_maze()
     hero = Hero(1, 1)
     enemies = []
     free_spaces = [(x, y) for y in range(1, ROWS - 1) for x in range(1, COLS - 1)
-                   if (x, y) not in walls and (x, y) != (1, 1) and (x, y) != (COLS - 2, ROWS - 2)]
+                   if (x, y) not in walls and not is_near_entrance_or_exit(x, y)]
     random.shuffle(free_spaces)
     for i in range(8):
         if not free_spaces:
             break
         x, y = free_spaces.pop()
-        territory = {(x + dx, y + dy) for dx in range(-1, 2) for dy in range(-1, 2)}
+        territory = set()
+        for dx in range(-1, 2):
+            for dy in range(-1, 2):
+                tx, ty = x + dx, y + dy
+                if 0 <= tx < COLS and 0 <= ty < ROWS and (tx, ty) not in walls:
+                    territory.add((tx, ty))
         enemies.append(Enemy(x, y, territory))
     game_state = "playing"
 
-# Inicia música no menu
+
+# Inicia música no menu ao carregar o jogo
 play_music()
 
 pgzrun.go()
